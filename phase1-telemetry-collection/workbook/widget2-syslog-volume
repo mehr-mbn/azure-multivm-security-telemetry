@@ -1,0 +1,4 @@
+Syslog
+| where TimeGenerated >= ago(24h)
+| summarize Events = count() by bin(TimeGenerated, 1h), Computer
+| order by TimeGenerated asc, Computer asc

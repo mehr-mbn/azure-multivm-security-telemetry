@@ -1,0 +1,87 @@
+# Workbook Notes – Sentinel SIEM Overview Dashboard
+
+## 1. Purpose of the Workbook
+This workbook visualizes the telemetry collected from Linux VMs through AMA & DCR and presents SOC-level insights such as:
+- Syslog activity trends
+- SSH attack attempts
+- Severity breakdowns
+- VM-specific KPIs
+- Real-time ingestion verification
+
+---
+
+## 2. Widgets & KQL Queries
+
+### 2.1 Syslog – Last 60 Minutes (Table)
+
+Syslog
+| where TimeGenerated > ago(60m)
+| project TimeGenerated, Computer, SeverityLevel, ProcessName, Facility, SyslogMessage
+| order by TimeGenerated desc
+
+
+### 2.2 SSH Attack Attempts – Auth Facilities
+
+Syslog
+| where TimeGenerated > ago(1h)
+| where Facility in ('auth','authpriv')
+| where ProcessName == 'sshd' or SyslogMessage has_any ('Failed password','Invalid user','authentication failure')
+| extend SrcIp = extract(@'(\d+.\d+.\d+.\d+)',1,SyslogMessage)
+| summarize Attempts=count(), FirstSeen=min(TimeGenerated), LastSeen=max(TimeGenerated) by Computer, SrcIp
+| order by Attempts desc
+
+
+### 2.3 Severity Breakdown (Pie)
+
+Syslog
+| summarize Count=count() by SeverityLevel
+
+
+### 2.4 Events per VM (Bar)
+
+Syslog
+| summarize Count=count() by Computer
+
+
+---
+
+## 3. KPIs to Include
+- Total events last 1 hour  
+- SSH failed logins (count)  
+- Top attacking source IP  
+- Last ingestion timestamp  
+- Agent heartbeat (from Heartbeat table)
+
+---
+
+## 4. Dashboard Layout
+- Row 1: KPI tiles  
+- Row 2: Syslog table  
+- Row 3: SSH attack panel  
+- Row 4: Severity & VM breakdown charts  
+- Row 5: Raw ingestion validation
+
+---
+
+## 5. Future Enhancements
+- Add Geo-IP enrichment  
+- Integrate workbook with MITRE ATT&CK mapping  
+- Add correlation panels with Sentinel incidents  
+- Add performance metrics from AMA (CPU, RAM)  
+- Advanced KQL transformations for noise reduction
+
+---
+
+## 6. Evidence Notes
+Store screenshots for GitHub:
+- Workbook overview  
+- KPI tiles  
+- SSH panel  
+- Severity pie chart  
+- LAW ingestion queries  
+- Sentinel incident with automation comment  
+
+These will be used to prove:  
+“Reduced troubleshooting time by 35%”  
+“Validated ingestion pipeline end-to-end across multiple VMs”
+

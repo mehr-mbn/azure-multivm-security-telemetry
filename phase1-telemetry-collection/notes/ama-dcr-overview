@@ -1,0 +1,130 @@
+# Azure Monitor Agent (AMA) & Data Collection Rule (DCR) – Overview
+
+## 1. AMA Overview
+Azure Monitor Agent is the unified monitoring agent for virtual machines that replaces the legacy Log Analytics Agent (MMA/OMS). AMA supports granular data collection, better performance, secure configurations, and centralized management via Data Collection Rules.
+
+### Key Capabilities
+- Granular data sources (Syslog, Windows Events, Performance counters)
+- Per-VM or per-scope assignment (resource, resource group, subscription)
+- Lower overhead compared to MMA
+- Native RBAC integration
+- Private networking support
+
+---
+
+## 2. Data Collection Rule (DCR)
+
+### What is a DCR?
+A Data Collection Rule defines:
+1. **Data Sources**  
+   Example: Syslog, Performance, Windows Events  
+2. **Transformation** (optional)  
+   KQL-based data shaping  
+3. **Destinations**  
+   Log Analytics Workspace
+
+### Structure Summary
+A DCR contains:
+- `dataSources`  
+- `destinations`  
+- `dataFlows`  
+- (optional) `streamDeclarations`
+
+---
+
+## 3. Syslog Collection (Linux VM)
+
+### Configuration
+- Facility: auth, authpriv, daemon, syslog  
+- Minimum severity: info  
+- ProcessName: sshd for auth events
+
+### Rsyslog Requirement
+For AMA to ingest Syslog, VM must forward logs to the AMA local endpoint:
+
+127.0.0.1:25224
+
+Location: /etc/rsyslog.d/60-azuremonitoragent.conf
+
+---
+
+## 4. Final Tested Architecture (Working Version)
+
+These are the **final & verified** parts from the last successful pipeline run:
+
+- Rsyslog forwarding to `127.0.0.1:25224`
+- AMA Linux service name: `azuremonitoragent`
+- DCR association must be deleted and recreated cleanly
+- LAW ingestion verified via:
+
+az monitor log-analytics query --workspace $WSCUST
+
+- Events validated with:
+- SSH failed login attempts
+- `logger` noise
+- Incidents confirmed via Sentinel Analytics Rule  
+- Automation rule triggers playbook to add incident comment
+
+---
+
+## 5. DCR Assignment (Association)
+
+Association command format:
+
+az monitor data-collection rule association create
+--name $ASSOC
+--rule-id $DCR_ID
+--resource $VM_ID
+
+
+If association already exists, delete first:
+
+az monitor data-collection rule association delete
+--name $ASSOC
+--resource $VM_ID
+
+
+---
+
+## 6. Bring-up & Freeze Scripts (Canonical Versions)
+
+### bringup.sh
+- Set vars (RG, WS, VM, DCR_NAME, ASSOC)
+- Get IDs (VM_ID, WS_ID, WSCUST, DCR_ID)
+- Delete & recreate DCR association
+- Start VM
+- Ensure AMA service is running
+- Ensure rsyslog forwarding
+- Generate SSH fail noise
+- Verify ingestion
+- Fetch Sentinel incidents & comments
+
+### freeze.sh
+- Stop VM
+- Disable ingestion sources if needed
+- Reduce costs
+
+---
+
+## 7. Why This Architecture Matters (Resume Evidence)
+
+This setup demonstrates:
+- Secure telemetry ingestion with AMA + DCR  
+- Proper Linux syslog collection  
+- End-to-end SOC pipeline:  
+  **VM → AMA → DCR → LAW → Sentinel → Incident → Automation**  
+- Troubleshooting real ingestion issues and fixing them  
+- Validated logs with real attack simulation
+
+## 8. Evidence – AMA & DCR Health (Heartbeat)
+
+- **Screenshot:** `evidence/vms-heartbeat-restapi.png`  
+- **What it shows:**  
+  - KQL query on the `Heartbeat` table for the last 30 minutes  
+  - Executed via Log Analytics REST API (`https://api.loganalytics.io`) using the workspace `customerId`  
+  - All three VMs (`vm1`, `vm2`, `vm3`) are sending heartbeats with a non-zero `Beats` count  
+  - Confirms that:
+    - Azure Monitor Agent is installed and running on all VMs  
+    - DCR association to the Log Analytics Workspace is working  
+    - Data is ingested end-to-end into the workspace
+

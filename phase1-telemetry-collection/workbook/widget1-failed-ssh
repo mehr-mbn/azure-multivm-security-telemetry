@@ -1,0 +1,12 @@
+Syslog
+| where TimeGenerated >= ago(24h)
+| where Facility in ("auth","authpriv")
+| where ProcessName == "sshd"
+    or SyslogMessage has_any ("Failed password", "Invalid user", "authentication failure")
+| extend SrcIp = extract(@'(\d+\.\d+\.\d+\.\d+)', 1, SyslogMessage)
+| summarize
+    Attempts  = count(),
+    FirstSeen = min(TimeGenerated),
+    LastSeen  = max(TimeGenerated)
+  by Computer, SrcIp
+| order by Attempts desc, Computer asc
