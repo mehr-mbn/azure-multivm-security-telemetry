@@ -1,0 +1,10 @@
+SecurityIncident
+| where TimeGenerated > ago(24h)
+| where Title == "SSH brute force detection (Syslog, multi-VM)"
+| project TimeGenerated,
+          IncidentNumber,
+          Title,
+          Severity,
+          Status,
+          Owner = tostring(Owner.userPrincipalName)
+| order by TimeGenerated desc
